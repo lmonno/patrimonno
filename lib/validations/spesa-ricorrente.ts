@@ -9,3 +9,12 @@ export const spesaRicorrenteSchema = z.object({
   note: z.string().optional(),
   pagatoriIds: z.array(z.string().min(1)).min(1, "Almeno un pagatore è richiesto"),
 });
+
+export const updateOrdineSpesaSchema = z.object({
+  ordine: z.array(
+    z.object({
+      id: z.string().min(1),
+      ordine: z.number().int().min(0),
+    })
+  ),
+});
