@@ -24,6 +24,7 @@ import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import EventRepeatIcon from "@mui/icons-material/EventRepeat";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
+import ShieldIcon from "@mui/icons-material/Shield";
 
 const DRAWER_WIDTH = 260;
 
@@ -34,6 +35,7 @@ const navItems = [
   { label: "Flussi Straordinari", href: "/flussi-straordinari", icon: <SwapHorizIcon /> },
   { label: "Spese Ricorrenti", href: "/spese-ricorrenti", icon: <ReceiptLongIcon /> },
   { label: "Ammortamenti", href: "/ammortamenti", icon: <EventRepeatIcon /> },
+  { label: "Assicurazioni", href: "/assicurazioni", icon: <ShieldIcon /> },
   { label: "Rapporti", href: "/conti", icon: <AccountBalanceIcon /> },
   { label: "Intestatari", href: "/intestatari", icon: <PeopleIcon /> },
   { label: "Tipi Conto", href: "/tipi-conto", icon: <CategoryIcon /> },
