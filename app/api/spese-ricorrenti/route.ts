@@ -20,7 +20,7 @@ export async function GET() {
           },
         },
       },
-      orderBy: { nome: "asc" },
+      orderBy: [{ ordine: "asc" }, { nome: "asc" }],
     });
 
     return NextResponse.json(spese);
