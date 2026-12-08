@@ -68,6 +68,7 @@ model User {
   flussiStraordinari   FlussoStraordinario[]
   pianiAmmortamento    PianoAmmortamento[]
   speseRicorrenti      SpesaRicorrente[]
+  assicurazioni        Assicurazione[]
 
   @@map("users")
 }
@@ -211,6 +212,25 @@ model RataAmmortamento {
 
   @@unique([pianoAmmortamentoId, data])
   @@map("rate_ammortamento")
+}
+
+// ─── ASSICURAZIONI ────────────────────────────────────────────
+
+model Assicurazione {
+  id              String    @id @default(cuid())
+  assicuratore    String
+  beneficiario    String
+  scadenza        DateTime  @db.Date
+  cosaAssicurato  String
+  linkDocumenti   String?   @db.Text
+  userId          String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("assicurazioni")
 }
 
 // ─── ENTRATE ──────────────────────────────────────────────────
