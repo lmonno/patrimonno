@@ -107,12 +107,14 @@ export default function AmmortamentiPage() {
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
-  const currentMonthRef = useRef<HTMLTableRowElement | HTMLDivElement>(null);
+  const currentMonthRowRef = useRef<HTMLTableRowElement>(null);
+  const currentMonthCardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (expandedId && currentMonthRef.current) {
+    if (expandedId) {
       setTimeout(() => {
-        currentMonthRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const el = currentMonthRowRef.current || currentMonthCardRef.current;
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
       }, 300);
     }
   }, [expandedId]);
@@ -194,7 +196,7 @@ export default function AmmortamentiPage() {
             return (
               <TableRow
                 key={r.id}
-                ref={isCurrent ? currentMonthRef : undefined}
+                ref={isCurrent ? currentMonthRowRef : undefined}
                 sx={isCurrent ? {
                   bgcolor: "primary.main",
                   "& .MuiTableCell-root": { color: "primary.contrastText", fontWeight: 700 },
@@ -222,7 +224,7 @@ export default function AmmortamentiPage() {
           <Card
             key={r.id}
             variant="outlined"
-            ref={isCurrent ? currentMonthRef as React.Ref<HTMLDivElement> : undefined}
+            ref={isCurrent ? currentMonthCardRef : undefined}
             sx={isCurrent ? {
               bgcolor: "primary.main",
               color: "primary.contrastText",
