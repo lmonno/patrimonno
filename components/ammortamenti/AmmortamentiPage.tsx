@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Box,
   Typography,
@@ -72,6 +72,12 @@ function formatMonthYear(dateStr: string) {
   return d.toLocaleDateString("it-IT", { month: "2-digit", year: "numeric" });
 }
 
+function isCurrentMonth(dateStr: string): boolean {
+  const now = new Date();
+  const d = new Date(dateStr);
+  return d.getUTCFullYear() === now.getFullYear() && d.getUTCMonth() === now.getMonth();
+}
+
 function getDebitoResiduoAllaData(rate: Rata[], anno: number, mese: number): string | null {
   const rifVal = anno * 12 + mese;
   let found: Rata | null = null;
@@ -101,6 +107,15 @@ export default function AmmortamentiPage() {
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const currentMonthRef = useRef<HTMLTableRowElement | HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (expandedId && currentMonthRef.current) {
+      setTimeout(() => {
+        currentMonthRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 300);
+    }
+  }, [expandedId]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -174,16 +189,26 @@ export default function AmmortamentiPage() {
           </TableRow>
         </TableHead>
         <TableBody>
-          {rate.map((r) => (
-            <TableRow key={r.id}>
-              <TableCell>{formatDate(r.data)}</TableCell>
-              <TableCell align="right" sx={{ fontFamily: "monospace" }}>{formatItalianNumber(r.quotaCapitale)} €</TableCell>
-              <TableCell align="right" sx={{ fontFamily: "monospace" }}>{formatItalianNumber(r.quotaInteressi)} €</TableCell>
-              <TableCell align="right" sx={{ fontFamily: "monospace", fontWeight: 600 }}>{formatItalianNumber(r.rataTotale)} €</TableCell>
-              <TableCell align="right" sx={{ fontFamily: "monospace" }}>{formatItalianNumber(r.debitoResiduo)} €</TableCell>
-              <TableCell align="right" sx={{ fontFamily: "monospace" }}>{formatItalianNumber(r.contributo)} €</TableCell>
-            </TableRow>
-          ))}
+          {rate.map((r) => {
+            const isCurrent = isCurrentMonth(r.data);
+            return (
+              <TableRow
+                key={r.id}
+                ref={isCurrent ? currentMonthRef : undefined}
+                sx={isCurrent ? {
+                  bgcolor: "primary.main",
+                  "& .MuiTableCell-root": { color: "primary.contrastText", fontWeight: 700 },
+                } : undefined}
+              >
+                <TableCell>{formatDate(r.data)}</TableCell>
+                <TableCell align="right" sx={{ fontFamily: "monospace" }}>{formatItalianNumber(r.quotaCapitale)} €</TableCell>
+                <TableCell align="right" sx={{ fontFamily: "monospace" }}>{formatItalianNumber(r.quotaInteressi)} €</TableCell>
+                <TableCell align="right" sx={{ fontFamily: "monospace", fontWeight: 600 }}>{formatItalianNumber(r.rataTotale)} €</TableCell>
+                <TableCell align="right" sx={{ fontFamily: "monospace" }}>{formatItalianNumber(r.debitoResiduo)} €</TableCell>
+                <TableCell align="right" sx={{ fontFamily: "monospace" }}>{formatItalianNumber(r.contributo)} €</TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </TableContainer>
@@ -191,22 +216,34 @@ export default function AmmortamentiPage() {
 
   const renderRateCards = (rate: Rata[]) => (
     <Stack spacing={1} sx={{ mt: 1, mb: 2 }}>
-      {rate.map((r) => (
-        <Card key={r.id} variant="outlined">
-          <CardContent sx={{ py: 1, px: 2, "&:last-child": { pb: 1 } }}>
-            <Typography variant="caption" color="text.secondary" fontWeight={600}>
-              {formatDate(r.data)}
-            </Typography>
-            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0.5, mt: 0.5 }}>
-              <Typography variant="body2">Capitale: <strong>{formatItalianNumber(r.quotaCapitale)} €</strong></Typography>
-              <Typography variant="body2">Interessi: <strong>{formatItalianNumber(r.quotaInteressi)} €</strong></Typography>
-              <Typography variant="body2">Rata: <strong>{formatItalianNumber(r.rataTotale)} €</strong></Typography>
-              <Typography variant="body2">Residuo: <strong>{formatItalianNumber(r.debitoResiduo)} €</strong></Typography>
-              <Typography variant="body2">Contributo: <strong>{formatItalianNumber(r.contributo)} €</strong></Typography>
-            </Box>
-          </CardContent>
-        </Card>
-      ))}
+      {rate.map((r) => {
+        const isCurrent = isCurrentMonth(r.data);
+        return (
+          <Card
+            key={r.id}
+            variant="outlined"
+            ref={isCurrent ? currentMonthRef as React.Ref<HTMLDivElement> : undefined}
+            sx={isCurrent ? {
+              bgcolor: "primary.main",
+              color: "primary.contrastText",
+              borderColor: "primary.main",
+            } : undefined}
+          >
+            <CardContent sx={{ py: 1, px: 2, "&:last-child": { pb: 1 } }}>
+              <Typography variant="caption" color={isCurrent ? "inherit" : "text.secondary"} fontWeight={600}>
+                {formatDate(r.data)}
+              </Typography>
+              <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0.5, mt: 0.5 }}>
+                <Typography variant="body2">Capitale: <strong>{formatItalianNumber(r.quotaCapitale)} €</strong></Typography>
+                <Typography variant="body2">Interessi: <strong>{formatItalianNumber(r.quotaInteressi)} €</strong></Typography>
+                <Typography variant="body2">Rata: <strong>{formatItalianNumber(r.rataTotale)} €</strong></Typography>
+                <Typography variant="body2">Residuo: <strong>{formatItalianNumber(r.debitoResiduo)} €</strong></Typography>
+                <Typography variant="body2">Contributo: <strong>{formatItalianNumber(r.contributo)} €</strong></Typography>
+              </Box>
+            </CardContent>
+          </Card>
+        );
+      })}
     </Stack>
   );
 
