@@ -35,6 +35,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import FunctionsIcon from "@mui/icons-material/Functions";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import SwapVertIcon from "@mui/icons-material/SwapVert";
+import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
 import SearchIcon from "@mui/icons-material/Search";
 import ClearIcon from "@mui/icons-material/Clear";
 import {
@@ -175,6 +176,13 @@ export default function SaldiTable() {
   // Ricerca
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Confronto
+  const [comparing, setComparing] = useState(false);
+  const [compareAnno, setCompareAnno] = useState(anno);
+  const [compareMese, setCompareMese] = useState(() => (mese === 1 ? 12 : mese - 1));
+  const [compareSaldi, setCompareSaldi] = useState<SaldoWithConto[]>([]);
+  const [compareLoading, setCompareLoading] = useState(false);
+
   // Drag and drop
   const [reordering, setReordering] = useState(false);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -203,6 +211,24 @@ export default function SaldiTable() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const fetchCompareSaldi = useCallback(async () => {
+    setCompareLoading(true);
+    try {
+      const res = await fetch(`/api/saldi?anno=${compareAnno}&mese=${compareMese}`);
+      if (res.ok) setCompareSaldi(await res.json());
+    } catch {
+      setSnackbar({ open: true, message: "Errore nel caricamento confronto", severity: "error" });
+    } finally {
+      setCompareLoading(false);
+    }
+  }, [compareAnno, compareMese]);
+
+  useEffect(() => {
+    if (comparing) fetchCompareSaldi();
+  }, [comparing, fetchCompareSaldi]);
+
+  const compareSaldiMap = new Map(compareSaldi.map((s) => [s.contoId, parseFloat(s.valore.toString())]));
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -450,7 +476,7 @@ export default function SaldiTable() {
             sx={{ width: isMobile ? 140 : 200 }}
           />
           <MonthYearPicker anno={anno} mese={mese} onChange={setPeriodo} />
-          {saldi.length > 1 && (
+          {saldi.length > 1 && !comparing && (
             <Button
               variant={reordering ? "contained" : "outlined"}
               startIcon={<SwapVertIcon />}
@@ -459,6 +485,17 @@ export default function SaldiTable() {
               color={reordering ? "warning" : "inherit"}
             >
               {reordering ? "Fine" : "Riordina"}
+            </Button>
+          )}
+          {!reordering && (
+            <Button
+              variant={comparing ? "contained" : "outlined"}
+              startIcon={<CompareArrowsIcon />}
+              onClick={() => setComparing(!comparing)}
+              size={isMobile ? "small" : "medium"}
+              color={comparing ? "info" : "inherit"}
+            >
+              {comparing ? "Chiudi" : "Confronta"}
             </Button>
           )}
           <Button
@@ -488,6 +525,20 @@ export default function SaldiTable() {
           </Button>
         </Box>
       </Box>
+
+      {comparing && (
+        <Paper variant="outlined" sx={{ p: 1.5, mb: 2, display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+          <Typography variant="body2" fontWeight={600} color="info.main">
+            Confronto con:
+          </Typography>
+          <MonthYearPicker
+            anno={compareAnno}
+            mese={compareMese}
+            onChange={(a, m) => { setCompareAnno(a); setCompareMese(m); }}
+          />
+          {compareLoading && <CircularProgress size={20} />}
+        </Paper>
+      )}
 
       {saldi.length === 0 ? (
         <EmptyState message={`Nessun saldo per ${MESI_LUNGHI[mese - 1]} ${anno}`} />
@@ -519,7 +570,33 @@ export default function SaldiTable() {
                           </Typography>
                         </Box>
                         <Box sx={{ textAlign: "right", flexShrink: 0 }}>
-                          {isEditing ? (
+                          {comparing ? (() => {
+                            const valCorrente = parseFloat(s.valore.toString());
+                            const valConfronto = compareSaldiMap.get(s.contoId);
+                            const delta = valConfronto !== undefined ? valCorrente - valConfronto : null;
+                            return (
+                              <Box>
+                                <Typography variant="body1" fontWeight={700} fontFamily="monospace">
+                                  {formatItalianNumber(s.valore)} €
+                                </Typography>
+                                {valConfronto !== undefined && (
+                                  <Typography variant="caption" color="text.secondary" fontFamily="monospace">
+                                    prima: {formatItalianNumber(valConfronto)} €
+                                  </Typography>
+                                )}
+                                {delta !== null && delta !== 0 && (
+                                  <Typography
+                                    variant="caption"
+                                    fontFamily="monospace"
+                                    fontWeight={600}
+                                    sx={{ display: "block", color: delta > 0 ? "success.main" : "error.main" }}
+                                  >
+                                    {delta > 0 ? "+" : ""}{formatItalianNumber(delta)} €
+                                  </Typography>
+                                )}
+                              </Box>
+                            );
+                          })() : isEditing ? (
                             renderEditField(s)
                           ) : (
                             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
@@ -576,9 +653,35 @@ export default function SaldiTable() {
                 <Paper sx={{ p: 2 }}>
                   <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <Typography fontWeight={700}>Totale</Typography>
-                    <Typography fontWeight={700} fontFamily="monospace" fontSize="1.1rem">
-                      {formatItalianNumber(totale)} €
-                    </Typography>
+                    <Box sx={{ textAlign: "right" }}>
+                      <Typography fontWeight={700} fontFamily="monospace" fontSize="1.1rem">
+                        {formatItalianNumber(totale)} €
+                      </Typography>
+                      {comparing && (() => {
+                        const totConfronto = filteredSaldi.reduce((sum, s) => {
+                          const v = compareSaldiMap.get(s.contoId);
+                          return sum + (v ?? 0);
+                        }, 0);
+                        const totDelta = totale - totConfronto;
+                        return (
+                          <>
+                            <Typography variant="caption" color="text.secondary" fontFamily="monospace">
+                              prima: {formatItalianNumber(totConfronto)} €
+                            </Typography>
+                            {totDelta !== 0 && (
+                              <Typography
+                                variant="caption"
+                                fontFamily="monospace"
+                                fontWeight={600}
+                                sx={{ display: "block", color: totDelta > 0 ? "success.main" : "error.main" }}
+                              >
+                                {totDelta > 0 ? "+" : ""}{formatItalianNumber(totDelta)} €
+                              </Typography>
+                            )}
+                          </>
+                        );
+                      })()}
+                    </Box>
                   </Box>
                 </Paper>
               </Stack>
@@ -591,10 +694,12 @@ export default function SaldiTable() {
                       {reordering && <TableCell sx={{ width: 40 }} />}
                       <TableCell><strong>Rapporto / Istituto</strong></TableCell>
                       <TableCell><strong>Conto</strong></TableCell>
-                      <TableCell><strong>Tipo</strong></TableCell>
-                      <TableCell><strong>Intestatari</strong></TableCell>
-                      <TableCell align="right"><strong>Saldo</strong></TableCell>
-                      {!reordering && <TableCell />}
+                      {!comparing && <TableCell><strong>Tipo</strong></TableCell>}
+                      {!comparing && <TableCell><strong>Intestatari</strong></TableCell>}
+                      <TableCell align="right"><strong>{comparing ? `${MESI_LUNGHI[compareMese - 1]} ${compareAnno}` : "Saldo"}</strong></TableCell>
+                      {comparing && <TableCell align="right"><strong>{MESI_LUNGHI[mese - 1]} {anno}</strong></TableCell>}
+                      {comparing && <TableCell align="right"><strong>Differenza</strong></TableCell>}
+                      {!reordering && !comparing && <TableCell />}
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -608,75 +713,130 @@ export default function SaldiTable() {
                             <Typography variant="caption" color="text.secondary">{s.conto.rapporto.istituto}</Typography>
                           </TableCell>
                           <TableCell>{s.conto.nome}</TableCell>
-                          <TableCell>
-                            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                              <Chip label={s.conto.tipoConto.nome} size="small" variant="outlined" />
-                              {!s.conto.liquido && (
-                                <Chip label="Non liquido" size="small" color="warning" variant="outlined" />
-                              )}
-                            </Box>
-                          </TableCell>
-                          <TableCell>
-                            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                              {s.conto.intestatari.map((i) => (
-                                <Chip
-                                  key={i.intestatario.id}
-                                  label={`${i.intestatario.nome} ${i.intestatario.cognome}`}
-                                  size="small"
-                                  color="primary"
-                                  variant="outlined"
-                                />
-                              ))}
-                            </Box>
-                          </TableCell>
-                          <TableCell align="right" sx={{ minWidth: 200 }}>
-                            {isEditing ? (
-                              renderEditField(s)
-                            ) : (
-                              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 0.5 }}>
-                                {s.formula && (
-                                  <Tooltip title={`Formula: ${s.formula}`} arrow>
-                                    <FunctionsIcon fontSize="small" color="primary" sx={{ opacity: 0.7, cursor: "default" }} />
-                                  </Tooltip>
-                                )}
-                                <Typography
-                                  component="span"
-                                  sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: "0.95rem", cursor: reordering ? "default" : "pointer" }}
-                                  onClick={() => startEdit(s)}
-                                >
-                                  {formatItalianNumber(s.valore)} €
-                                </Typography>
-                                {!reordering && (
-                                  <Tooltip title="Modifica saldo">
-                                    <IconButton size="small" onClick={() => startEdit(s)} sx={{ opacity: 0, "&:hover": { opacity: 1 }, ".MuiTableRow-root:hover &": { opacity: 0.5 } }}>
-                                      <EditIcon fontSize="small" />
-                                    </IconButton>
-                                  </Tooltip>
+                          {!comparing && (
+                            <TableCell>
+                              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+                                <Chip label={s.conto.tipoConto.nome} size="small" variant="outlined" />
+                                {!s.conto.liquido && (
+                                  <Chip label="Non liquido" size="small" color="warning" variant="outlined" />
                                 )}
                               </Box>
-                            )}
-                          </TableCell>
-                          {!reordering && (
-                            <TableCell align="right" sx={{ px: 1 }}>
-                              <Tooltip title="Elimina saldo">
-                                <IconButton size="small" color="error" onClick={() => setDeleteId(s.id)}>
-                                  <DeleteIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
                             </TableCell>
+                          )}
+                          {!comparing && (
+                            <TableCell>
+                              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+                                {s.conto.intestatari.map((i) => (
+                                  <Chip
+                                    key={i.intestatario.id}
+                                    label={`${i.intestatario.nome} ${i.intestatario.cognome}`}
+                                    size="small"
+                                    color="primary"
+                                    variant="outlined"
+                                  />
+                                ))}
+                              </Box>
+                            </TableCell>
+                          )}
+                          {comparing ? (() => {
+                            const valCorrente = parseFloat(s.valore.toString());
+                            const valConfronto = compareSaldiMap.get(s.contoId);
+                            const delta = valConfronto !== undefined ? valCorrente - valConfronto : null;
+                            return (
+                              <>
+                                <TableCell align="right" sx={{ fontFamily: "monospace" }}>
+                                  {valConfronto !== undefined ? `${formatItalianNumber(valConfronto)} €` : "—"}
+                                </TableCell>
+                                <TableCell align="right" sx={{ fontFamily: "monospace", fontWeight: 600 }}>
+                                  {formatItalianNumber(s.valore)} €
+                                </TableCell>
+                                <TableCell align="right" sx={{
+                                  fontFamily: "monospace",
+                                  fontWeight: 600,
+                                  color: delta === null ? "text.secondary" : delta > 0 ? "success.main" : delta < 0 ? "error.main" : "text.primary",
+                                }}>
+                                  {delta !== null ? `${delta > 0 ? "+" : ""}${formatItalianNumber(delta)} €` : "—"}
+                                </TableCell>
+                              </>
+                            );
+                          })() : (
+                            <>
+                              <TableCell align="right" sx={{ minWidth: 200 }}>
+                                {isEditing ? (
+                                  renderEditField(s)
+                                ) : (
+                                  <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 0.5 }}>
+                                    {s.formula && (
+                                      <Tooltip title={`Formula: ${s.formula}`} arrow>
+                                        <FunctionsIcon fontSize="small" color="primary" sx={{ opacity: 0.7, cursor: "default" }} />
+                                      </Tooltip>
+                                    )}
+                                    <Typography
+                                      component="span"
+                                      sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: "0.95rem", cursor: reordering ? "default" : "pointer" }}
+                                      onClick={() => startEdit(s)}
+                                    >
+                                      {formatItalianNumber(s.valore)} €
+                                    </Typography>
+                                    {!reordering && (
+                                      <Tooltip title="Modifica saldo">
+                                        <IconButton size="small" onClick={() => startEdit(s)} sx={{ opacity: 0, "&:hover": { opacity: 1 }, ".MuiTableRow-root:hover &": { opacity: 0.5 } }}>
+                                          <EditIcon fontSize="small" />
+                                        </IconButton>
+                                      </Tooltip>
+                                    )}
+                                  </Box>
+                                )}
+                              </TableCell>
+                              {!reordering && (
+                                <TableCell align="right" sx={{ px: 1 }}>
+                                  <Tooltip title="Elimina saldo">
+                                    <IconButton size="small" color="error" onClick={() => setDeleteId(s.id)}>
+                                      <DeleteIcon fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                </TableCell>
+                              )}
+                            </>
                           )}
                         </SortableTableRow>
                       );
                     })}
                     <TableRow>
                       {reordering && <TableCell />}
-                      <TableCell colSpan={4} align="right">
+                      <TableCell colSpan={comparing ? 2 : 4} align="right">
                         <Typography fontWeight={700}>Totale</Typography>
                       </TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700, fontFamily: "monospace", fontSize: "1rem" }}>
-                        {formatItalianNumber(totale)} €
-                      </TableCell>
-                      {!reordering && <TableCell />}
+                      {comparing ? (() => {
+                        const totConfronto = filteredSaldi.reduce((sum, s) => {
+                          const v = compareSaldiMap.get(s.contoId);
+                          return sum + (v ?? 0);
+                        }, 0);
+                        const totDelta = totale - totConfronto;
+                        return (
+                          <>
+                            <TableCell align="right" sx={{ fontWeight: 700, fontFamily: "monospace", fontSize: "1rem" }}>
+                              {formatItalianNumber(totConfronto)} €
+                            </TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 700, fontFamily: "monospace", fontSize: "1rem" }}>
+                              {formatItalianNumber(totale)} €
+                            </TableCell>
+                            <TableCell align="right" sx={{
+                              fontWeight: 700, fontFamily: "monospace", fontSize: "1rem",
+                              color: totDelta > 0 ? "success.main" : totDelta < 0 ? "error.main" : "text.primary",
+                            }}>
+                              {totDelta > 0 ? "+" : ""}{formatItalianNumber(totDelta)} €
+                            </TableCell>
+                          </>
+                        );
+                      })() : (
+                        <>
+                          <TableCell align="right" sx={{ fontWeight: 700, fontFamily: "monospace", fontSize: "1rem" }}>
+                            {formatItalianNumber(totale)} €
+                          </TableCell>
+                          {!reordering && <TableCell />}
+                        </>
+                      )}
                     </TableRow>
                   </TableBody>
                 </Table>
