@@ -177,7 +177,7 @@ export default function AmmortamentiPage() {
     );
   }
 
-  const renderRateTable = (rate: Rata[]) => (
+  const renderRateTable = (rate: Rata[], isExpanded: boolean) => (
     <TableContainer component={Paper} variant="outlined" sx={{ mt: 1, mb: 2 }}>
       <Table size="small">
         <TableHead>
@@ -196,7 +196,7 @@ export default function AmmortamentiPage() {
             return (
               <TableRow
                 key={r.id}
-                ref={isCurrent ? currentMonthRowRef : undefined}
+                ref={isCurrent && isExpanded ? currentMonthRowRef : undefined}
                 sx={isCurrent ? {
                   bgcolor: "primary.main",
                   "& .MuiTableCell-root": { color: "primary.contrastText", fontWeight: 700 },
@@ -216,7 +216,7 @@ export default function AmmortamentiPage() {
     </TableContainer>
   );
 
-  const renderRateCards = (rate: Rata[]) => (
+  const renderRateCards = (rate: Rata[], isExpanded: boolean) => (
     <Stack spacing={1} sx={{ mt: 1, mb: 2 }}>
       {rate.map((r) => {
         const isCurrent = isCurrentMonth(r.data);
@@ -224,7 +224,7 @@ export default function AmmortamentiPage() {
           <Card
             key={r.id}
             variant="outlined"
-            ref={isCurrent ? currentMonthCardRef : undefined}
+            ref={isCurrent && isExpanded ? currentMonthCardRef : undefined}
             sx={isCurrent ? {
               bgcolor: "primary.main",
               color: "primary.contrastText",
@@ -343,7 +343,7 @@ export default function AmmortamentiPage() {
                   </Box>
                   <Collapse in={isExpanded}>
                     <Divider sx={{ mt: 1.5 }} />
-                    {renderRateCards(piano.rate)}
+                    {renderRateCards(piano.rate, isExpanded)}
                   </Collapse>
                 </CardContent>
               </Card>
@@ -438,7 +438,7 @@ export default function AmmortamentiPage() {
                 <Typography variant="subtitle2" fontWeight={600} sx={{ mt: 1, mb: 0.5 }}>
                   Dettaglio rate — {piano.nome}
                 </Typography>
-                {renderRateTable(piano.rate)}
+                {renderRateTable(piano.rate, expandedId === piano.id)}
               </Box>
             </Collapse>
           ))}
