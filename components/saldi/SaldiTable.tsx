@@ -351,8 +351,16 @@ export default function SaldiTable() {
       })()
     : saldi;
 
+  const currentContoIds = new Set(filteredSaldi.map((s) => s.contoId));
+  const extraCompareSaldi: SaldoWithConto[] = comparing
+    ? compareSaldi
+        .filter((cs) => !currentContoIds.has(cs.contoId))
+        .map((cs) => ({ ...cs, valore: "0", formula: null, id: `compare-${cs.contoId}` }))
+    : [];
+  const displaySaldi = comparing ? [...filteredSaldi, ...extraCompareSaldi] : filteredSaldi;
+
   // ─── Drag handlers ───
-  const contoIds = filteredSaldi.map((s) => s.contoId);
+  const contoIds = displaySaldi.map((s) => s.contoId);
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveDragId(event.active.id as string);
@@ -388,7 +396,7 @@ export default function SaldiTable() {
     }
   };
 
-  const totale = filteredSaldi.reduce((sum, s) => sum + parseFloat(s.valore.toString()), 0);
+  const totale = displaySaldi.reduce((sum, s) => sum + parseFloat(s.valore.toString()), 0);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
@@ -540,9 +548,9 @@ export default function SaldiTable() {
         </Paper>
       )}
 
-      {saldi.length === 0 ? (
+      {saldi.length === 0 && extraCompareSaldi.length === 0 ? (
         <EmptyState message={`Nessun saldo per ${MESI_LUNGHI[mese - 1]} ${anno}`} />
-      ) : filteredSaldi.length === 0 ? (
+      ) : displaySaldi.length === 0 ? (
         <EmptyState message="Nessun risultato per la ricerca" />
       ) : (
         <DndContext
@@ -555,8 +563,9 @@ export default function SaldiTable() {
             {isMobile ? (
               /* ─── MOBILE: Card layout ─── */
               <Stack spacing={1.5}>
-                {filteredSaldi.map((s) => {
+                {displaySaldi.map((s) => {
                   const isEditing = editingId === s.id;
+                  const isExtraCompare = s.id.startsWith("compare-");
                   return (
                     <SortableCard key={s.contoId} saldo={s} reordering={reordering}>
                       {/* Riga principale: nome conto + saldo */}
@@ -572,19 +581,17 @@ export default function SaldiTable() {
                         <Box sx={{ textAlign: "right", flexShrink: 0 }}>
                           {comparing ? (() => {
                             const valCorrente = parseFloat(s.valore.toString());
-                            const valConfronto = compareSaldiMap.get(s.contoId);
-                            const delta = valConfronto !== undefined ? valCorrente - valConfronto : null;
+                            const valConfronto = compareSaldiMap.get(s.contoId) ?? 0;
+                            const delta = valCorrente - valConfronto;
                             return (
                               <Box>
                                 <Typography variant="body1" fontWeight={700} fontFamily="monospace">
                                   {formatItalianNumber(s.valore)} €
                                 </Typography>
-                                {valConfronto !== undefined && (
-                                  <Typography variant="caption" color="text.secondary" fontFamily="monospace">
-                                    prima: {formatItalianNumber(valConfronto)} €
-                                  </Typography>
-                                )}
-                                {delta !== null && delta !== 0 && (
+                                <Typography variant="caption" color="text.secondary" fontFamily="monospace">
+                                  prima: {formatItalianNumber(valConfronto)} €
+                                </Typography>
+                                {delta !== 0 && (
                                   <Typography
                                     variant="caption"
                                     fontFamily="monospace"
@@ -634,7 +641,7 @@ export default function SaldiTable() {
                             />
                           ))}
                         </Box>
-                        {!reordering && (
+                        {!reordering && !isExtraCompare && (
                           <Box sx={{ display: "flex", gap: 0 }}>
                             <IconButton size="small" onClick={() => startEdit(s)}>
                               <EditIcon fontSize="small" />
@@ -658,7 +665,7 @@ export default function SaldiTable() {
                         {formatItalianNumber(totale)} €
                       </Typography>
                       {comparing && (() => {
-                        const totConfronto = filteredSaldi.reduce((sum, s) => {
+                        const totConfronto = displaySaldi.reduce((sum, s) => {
                           const v = compareSaldiMap.get(s.contoId);
                           return sum + (v ?? 0);
                         }, 0);
@@ -703,8 +710,9 @@ export default function SaldiTable() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {filteredSaldi.map((s) => {
+                    {displaySaldi.map((s) => {
                       const isEditing = editingId === s.id;
+                      const isExtraCompare = s.id.startsWith("compare-");
 
                       return (
                         <SortableTableRow key={s.contoId} saldo={s} reordering={reordering}>
@@ -740,12 +748,12 @@ export default function SaldiTable() {
                           )}
                           {comparing ? (() => {
                             const valCorrente = parseFloat(s.valore.toString());
-                            const valConfronto = compareSaldiMap.get(s.contoId);
-                            const delta = valConfronto !== undefined ? valCorrente - valConfronto : null;
+                            const valConfronto = compareSaldiMap.get(s.contoId) ?? 0;
+                            const delta = valCorrente - valConfronto;
                             return (
                               <>
                                 <TableCell align="right" sx={{ fontFamily: "monospace" }}>
-                                  {valConfronto !== undefined ? `${formatItalianNumber(valConfronto)} €` : "—"}
+                                  {formatItalianNumber(valConfronto)} €
                                 </TableCell>
                                 <TableCell align="right" sx={{ fontFamily: "monospace", fontWeight: 600 }}>
                                   {formatItalianNumber(s.valore)} €
@@ -753,9 +761,9 @@ export default function SaldiTable() {
                                 <TableCell align="right" sx={{
                                   fontFamily: "monospace",
                                   fontWeight: 600,
-                                  color: delta === null ? "text.secondary" : delta > 0 ? "success.main" : delta < 0 ? "error.main" : "text.primary",
+                                  color: delta > 0 ? "success.main" : delta < 0 ? "error.main" : "text.primary",
                                 }}>
-                                  {delta !== null ? `${delta > 0 ? "+" : ""}${formatItalianNumber(delta)} €` : "—"}
+                                  {delta > 0 ? "+" : ""}{formatItalianNumber(delta)} €
                                 </TableCell>
                               </>
                             );
@@ -808,7 +816,7 @@ export default function SaldiTable() {
                         <Typography fontWeight={700}>Totale</Typography>
                       </TableCell>
                       {comparing ? (() => {
-                        const totConfronto = filteredSaldi.reduce((sum, s) => {
+                        const totConfronto = displaySaldi.reduce((sum, s) => {
                           const v = compareSaldiMap.get(s.contoId);
                           return sum + (v ?? 0);
                         }, 0);
