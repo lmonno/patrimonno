@@ -221,14 +221,15 @@ export async function GET(request: NextRequest) {
     const righe12Mesi = selectedIds
       ? risparmio12Rows.filter((r) => selectedIds.includes(r.intestatarioId))
       : risparmio12Rows;
-    const risparmioMedioMensile = Math.round(
-      (righe12Mesi.reduce((sum, r) => sum + Number(r.risparmio), 0) / 12) * 100
-    ) / 100;
+    const somma12Mesi = righe12Mesi.reduce((sum, r) => sum + Number(r.risparmio), 0);
+    const risparmioTotale12Mesi = Math.round(somma12Mesi * 100) / 100;
+    const risparmioMedioMensile = Math.round((somma12Mesi / 12) * 100) / 100;
 
     return NextResponse.json({
       saldoAttuale: Math.round(saldoAttuale * 100) / 100,
       patrimonioComplessivo: Math.round(patrimonioComplessivo * 100) / 100,
       risparmioMedioMensile,
+      risparmioTotale12Mesi,
       risparmioUltimoMese,
       totaleFlussiStraordinari: Math.round(totaleFlussi * 100) / 100,
       mesiConDati,

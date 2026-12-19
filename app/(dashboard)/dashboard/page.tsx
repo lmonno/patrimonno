@@ -18,6 +18,7 @@ import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import TrendingDownIcon from "@mui/icons-material/TrendingDown";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
+import FunctionsIcon from "@mui/icons-material/Functions";
 import MonthYearPicker from "@/components/ui/MonthYearPicker";
 import { usePeriodo } from "@/components/layout/PeriodoContext";
 import {
@@ -53,6 +54,7 @@ interface Patrimonio {
   saldoAttuale: number;
   patrimonioComplessivo: number;
   risparmioMedioMensile: number;
+  risparmioTotale12Mesi: number;
   risparmioUltimoMese: number;
   mesiConDati: number;
   storico: { anno: number; mese: number; totale: number }[];
@@ -212,6 +214,7 @@ export default function DashboardPage() {
 
   const risparmioPositivo = (patrimonio?.risparmioMedioMensile ?? 0) >= 0;
   const risparmioUltimoMesePositivo = (patrimonio?.risparmioUltimoMese ?? 0) >= 0;
+  const risparmioTotalePositivo = (patrimonio?.risparmioTotale12Mesi ?? 0) >= 0;
 
   // Mappa colori intestatari
   const coloriMap = useMemo(() => {
@@ -335,7 +338,7 @@ export default function DashboardPage() {
       ) : (
         <Grid container spacing={3}>
           {/* Saldo Attuale (liquido) */}
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
             <Card sx={{ bgcolor: "#e3f2fd", height: "100%" }}>
               <CardContent sx={{ display: "flex", alignItems: "center", gap: 2, py: 3 }}>
                 <SavingsIcon sx={{ fontSize: 48, color: "primary.main" }} />
@@ -352,7 +355,7 @@ export default function DashboardPage() {
           </Grid>
 
           {/* Patrimonio Complessivo */}
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
             <Card sx={{ bgcolor: "#ede7f6", height: "100%" }}>
               <CardContent sx={{ display: "flex", alignItems: "center", gap: 2, py: 3 }}>
                 <AccountBalanceWalletIcon sx={{ fontSize: 48, color: "#5e35b1" }} />
@@ -369,7 +372,7 @@ export default function DashboardPage() {
           </Grid>
 
           {/* Risparmio Ultimo Mese */}
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
             <Card sx={{ bgcolor: risparmioUltimoMesePositivo ? "#e8f5e9" : "#fce4ec", height: "100%" }}>
               <CardContent sx={{ display: "flex", alignItems: "center", gap: 2, py: 3 }}>
                 <CalendarMonthIcon sx={{ fontSize: 48, color: risparmioUltimoMesePositivo ? "success.main" : "error.main" }} />
@@ -391,7 +394,7 @@ export default function DashboardPage() {
           </Grid>
 
           {/* Risparmio Medio Mensile */}
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
             <Card sx={{ bgcolor: risparmioPositivo ? "#e8f5e9" : "#fce4ec", height: "100%" }}>
               <CardContent sx={{ display: "flex", alignItems: "center", gap: 2, py: 3 }}>
                 {risparmioPositivo ? (
@@ -410,6 +413,28 @@ export default function DashboardPage() {
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     Risparmio medio 12 mesi
+                  </Typography>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* Risparmio Totale 12 Mesi */}
+          <Grid size={{ xs: 12, sm: 12, md: 4, lg: 2.4 }}>
+            <Card sx={{ bgcolor: risparmioTotalePositivo ? "#e8f5e9" : "#fce4ec", height: "100%" }}>
+              <CardContent sx={{ display: "flex", alignItems: "center", gap: 2, py: 3 }}>
+                <FunctionsIcon sx={{ fontSize: 48, color: risparmioTotalePositivo ? "success.main" : "error.main" }} />
+                <Box>
+                  <Typography
+                    variant="h4"
+                    fontWeight={700}
+                    color={risparmioTotalePositivo ? "success.main" : "error.main"}
+                  >
+                    {risparmioTotalePositivo ? "+" : ""}
+                    {formatEuro(patrimonio?.risparmioTotale12Mesi ?? 0)}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Risparmio totale 12 mesi
                   </Typography>
                 </Box>
               </CardContent>
